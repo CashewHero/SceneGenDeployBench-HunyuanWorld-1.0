@@ -12,6 +12,7 @@ import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from uuid import uuid4
 
 from runner_wrapper.files import publish_file
 from runner_wrapper.job_logging import tee_job_output
@@ -221,8 +222,10 @@ def run_job(request: dict[str, Any]) -> dict[str, Any]:
     started = time.time()
     workspace = Path(request["runtime"]["workspace_dir"])
     workspace.mkdir(parents=True, exist_ok=True)
-    raw = request.get("job", {}).get("parameters") or {}
-    digest = hashlib.sha256(json.dumps(raw, sort_keys=True).encode()).hexdigest()[:10]
+    job = request.get("job", {})
+    raw = job.get("parameters") or {}
+    job_id = job.get("job_id") or uuid4().hex
+    digest = hashlib.sha256(str(job_id).encode()).hexdigest()[:16]
     variant = f"scene-{digest}"
     log_path = workspace / f"runner-{variant}.log"
     monitor = None

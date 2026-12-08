@@ -9,6 +9,7 @@ from unittest.mock import patch
 from PIL import Image
 
 from runner_wrapper.adapter import _parameters, _prepare_input, run_job, OUTPUT_METADATA
+from runner_wrapper.server import publish_result_files, result_publish_paths
 
 
 def request(root: Path) -> dict:
@@ -81,7 +82,18 @@ class HunyuanWorldAdapterTests(unittest.TestCase):
                 patch("runner_wrapper.adapter._generate", side_effect=generate),
             ):
                 result = run_job(value)
+                value["job"]["job_id"] = "second-job"
+                value["runtime"]["workspace_dir"] = str(root / "second-workspace")
+                second_result = run_job(value)
             self.assertEqual(result["status"], "completed")
+            self.assertEqual(second_result["status"], "completed")
+            paths = result_publish_paths(result)
+            second_paths = result_publish_paths(second_result)
+            self.assertTrue(paths.isdisjoint(second_paths))
+            output = root / "published"
+            publish_result_files(result, root / "workspace", output)
+            publish_result_files(second_result, root / "second-workspace", output)
+            self.assertEqual({path.name for path in output.iterdir()}, paths | second_paths)
             outputs = result["output_files"]["frame"]
             self.assertEqual(set(outputs), {"mesh", "scene"})
             scene = root / "workspace" / outputs["scene"]
